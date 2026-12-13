@@ -15,7 +15,7 @@ environment, tooling, viewer, and OpenCode MCP configuration.
 - **Generic viewer** — three.js PBR viewer with orbit/underside inspection,
   part visibility and assembled/separated controls, a **Bottom** preset,
   project index, and 3MF/STL/GLB/PNG/SVG downloads. The floor and grid fade out
-  below the plate so undersides stay visible. Sculta's own zero-GPU renderer
+  below the bed so undersides stay visible. Sculta's own zero-GPU renderer
   supplies the card thumbnails (`thumb.png`), the 4-view `preview.png`, and the
   dimensioned SVG blueprint; the three.js layer adds interactive orbit/zoom,
   which Sculta does not provide.

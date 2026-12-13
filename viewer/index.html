@@ -660,7 +660,7 @@
         controls.update();
 
         // Fade the studio floor and grid out as the camera drops below the
-        // plate, so underside views are not sliced by the ground plane.
+        // bed, so underside views are not sliced by the ground plane.
         const fadeHeight = Math.max(sceneScale * 0.15, 0.001);
         const floorOpacity = THREE.MathUtils.clamp(camera.position.y / fadeHeight, 0, 1);
         ground.material.opacity = floorOpacity;
