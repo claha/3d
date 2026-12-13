@@ -125,3 +125,17 @@ changes. Do not add tool or agent attribution to commit messages.
 The `sculta` MCP server exposes `eval`, `inspect`, `tx`, and `export`. Use it for
 quick modeling iterations and the CLI for builds/exports. Both share the same
 engine, so behavior is identical.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for `claha/3d`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
