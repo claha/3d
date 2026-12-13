@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>3D Workspace</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #eef1f7;
+        --muted: #9aa3b5;
+        --accent: #7ee0c3;
+        --panel: rgba(14, 17, 24, 0.72);
+        --line: rgba(255, 255, 255, 0.09);
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        overflow: hidden;
+        background:
+          radial-gradient(1200px 800px at 20% 0%, #232a3a 0%, transparent 60%),
+          radial-gradient(900px 700px at 100% 100%, #10231f 0%, transparent 55%),
+          #0b0d12;
+        color: var(--ink);
+        font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      canvas { display: block; }
+      .hud {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: clamp(16px, 3vw, 32px);
+      }
+      .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+      .card {
+        pointer-events: auto;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px 18px;
+        backdrop-filter: blur(14px) saturate(1.2);
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+        max-width: min(430px, 82vw);
+      }
+      .back {
+        display: inline-block;
+        margin-bottom: 8px;
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 11px;
+        letter-spacing: 0.02em;
+        transition: color 0.15s;
+      }
+      .back:hover { color: var(--accent); }
+      h1 { margin: 0 0 4px; font-size: clamp(18px, 2.2vw, 24px); letter-spacing: -0.02em; font-weight: 600; }
+      .sub { color: var(--muted); font-size: 12.5px; }
+      .sub b { color: var(--ink); font-weight: 500; }
+      .dot {
+        display: inline-block;
+        width: 7px; height: 7px;
+        border-radius: 50%;
+        background: var(--accent);
+        margin-right: 7px;
+        box-shadow: 0 0 10px var(--accent);
+        vertical-align: 1px;
+      }
+      .dims {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 20px;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      .dims:empty { display: none; }
+      .dim { min-width: 74px; }
+      .dim span { display: block; color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; }
+      .dim strong { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .actions {
+        display: flex;
+        gap: 8px;
+        pointer-events: auto;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: center;
+      }
+      .btn {
+        appearance: none;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 10px;
+        padding: 9px 13px;
+        font: inherit;
+        font-size: 12.5px;
+        cursor: pointer;
+        text-decoration: none;
+        backdrop-filter: blur(14px);
+        transition: border-color 0.15s, background 0.15s;
+      }
+      .btn:hover { border-color: rgba(126, 224, 195, 0.55); background: rgba(20, 26, 34, 0.85); }
+      .btn.on { border-color: var(--accent); color: var(--accent); }
+      .downloads {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 2px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 4px 4px 4px 12px;
+        backdrop-filter: blur(14px);
+      }
+      .dl-label {
+        color: var(--muted);
+        font-size: 10.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        margin-right: 6px;
+      }
+      .dl {
+        color: var(--ink);
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 5px 9px;
+        border-radius: 7px;
+        transition: background 0.15s, color 0.15s;
+      }
+      .dl:hover { background: rgba(126, 224, 195, 0.13); color: var(--accent); }
+      .bottom {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .parts {
+        display: none;
+        pointer-events: auto;
+        padding: 12px 14px;
+        min-width: 190px;
+      }
+      .parts.show { display: block; }
+      .parts-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+      .parts h2 {
+        margin: 0;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .segmented {
+        display: flex;
+        gap: 2px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 2px;
+      }
+      .seg {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        border-radius: 5px;
+        padding: 3px 7px;
+        font: inherit;
+        font-size: 10.5px;
+        cursor: pointer;
+      }
+      .seg.on { background: rgba(126, 224, 195, 0.14); color: var(--accent); }
+      .part-list { display: flex; flex-direction: column; gap: 5px; }
+      .part-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--ink);
+        font-size: 12px;
+        cursor: pointer;
+        user-select: none;
+      }
+      .part-row input {
+        accent-color: var(--accent);
+        width: 13px;
+        height: 13px;
+        margin: 0;
+      }
+      .hint { color: var(--muted); font-size: 12px; text-shadow: 0 1px 2px #000; }
+      .hint kbd {
+        font: inherit;
+        font-size: 11px;
+        padding: 1px 5px;
+        border: 1px solid var(--line);
+        border-bottom-width: 2px;
+        border-radius: 5px;
+        color: var(--ink);
+        background: rgba(255,255,255,0.04);
+      }
+      #status {
+        position: fixed; left: 50%; top: 50%;
+        transform: translate(-50%, -50%);
+        color: var(--muted);
+        font-size: 13px;
+        transition: opacity 0.4s;
+        text-align: center;
+      }
+      #status.hidden { opacity: 0; pointer-events: none; }
+      #status.error { color: #ff9b9b; max-width: 460px; }
+      #status a { color: var(--accent); }
+      @media (max-width: 640px) {
+        .top { flex-direction: column; }
+        .actions { justify-content: flex-start; }
+        .card { max-width: none; width: 100%; }
+        .bottom { flex-direction: column; align-items: flex-start; }
+        .parts { width: 100%; }
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/node_modules/three/build/three.module.js",
+          "three/addons/": "/node_modules/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="hud">
+      <div class="top">
+        <div class="card">
+          <a class="back" href="/">← All projects</a>
+          <h1 id="title">Loading…</h1>
+          <div class="sub"><span class="dot"></span><span id="subtitle">Sculta model</span></div>
+          <div class="dims" id="dims"></div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="bottom-view" type="button" title="Look up at the underside">Bottom</button>
+          <button class="btn on" id="spin" type="button">Auto-rotate</button>
+          <div class="downloads" id="downloads" aria-label="Download files">
+            <span class="dl-label">Download</span>
+          </div>
+        </div>
+      </div>
+      <div class="bottom">
+        <div class="parts card" id="parts">
+          <div class="parts-head">
+            <h2>Parts</h2>
+            <div class="segmented" id="layout-toggle">
+              <button class="seg on" type="button" data-layout="assembled">Assembled</button>
+              <button class="seg" type="button" data-layout="separated">Separated</button>
+            </div>
+          </div>
+          <div class="part-list" id="part-list"></div>
+        </div>
+        <div class="hint">
+          <kbd>drag</kbd> orbit · <kbd>scroll</kbd> zoom · <kbd>right-drag</kbd> pan
+        </div>
+      </div>
+    </div>
+    <div id="status">Loading model…</div>
+
+    <script type="module">
+      import * as THREE from "three";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+      import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+      import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+      const status = document.querySelector("#status");
+      const showError = (message) => {
+        status.classList.remove("hidden");
+        status.classList.add("error");
+        status.innerHTML = "";
+        status.append(message);
+        const link = document.createElement("a");
+        link.href = "/";
+        link.textContent = " Back to projects";
+        status.append(link);
+      };
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.95;
+      document.body.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.4;
+
+      const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.001, 100);
+      camera.position.set(0.26, 0.2, 0.3);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.minDistance = 0.001;
+      controls.maxDistance = 20;
+      controls.maxPolarAngle = Math.PI;
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 0.9;
+
+      const key = new THREE.DirectionalLight(0xffffff, 2.0);
+      key.position.set(0.25, 0.55, 0.3);
+      key.castShadow = true;
+      key.shadow.mapSize.set(2048, 2048);
+      key.shadow.camera.near = 0.01;
+      key.shadow.camera.far = 10;
+      key.shadow.camera.left = -1;
+      key.shadow.camera.right = 1;
+      key.shadow.camera.top = 1;
+      key.shadow.camera.bottom = -1;
+      key.shadow.bias = -0.0004;
+      key.shadow.radius = 4;
+      scene.add(key);
+
+      const rim = new THREE.DirectionalLight(0xbfe9ff, 0.9);
+      rim.position.set(-0.35, 0.25, -0.3);
+      scene.add(rim);
+
+      const fill = new THREE.HemisphereLight(0xffffff, 0x1a1d24, 0.35);
+      scene.add(fill);
+
+      const ground = new THREE.Mesh(
+        new THREE.CircleGeometry(50, 128),
+        new THREE.MeshStandardMaterial({
+          color: 0x14171e,
+          roughness: 0.95,
+          metalness: 0.0,
+          transparent: true,
+        })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const grid = new THREE.GridHelper(30, 300, 0x3a4352, 0x232a34);
+      grid.position.y = 0.0002;
+      grid.material.transparent = true;
+      grid.material.opacity = 0.45;
+      scene.add(grid);
+
+      const modelGroup = new THREE.Group();
+      scene.add(modelGroup);
+      let sceneScale = 1;
+
+      const params = new URLSearchParams(window.location.search);
+      let project = params.get("project");
+
+      try {
+        if (!project) {
+          const projects = await fetch("/api/projects").then((res) => {
+            if (!res.ok) throw new Error("Could not list projects.");
+            return res.json();
+          });
+          if (!projects.length) {
+            throw new Error("No projects yet. Run npm run new -- my-part, then build it.");
+          }
+          project = projects[0].name;
+          params.set("project", project);
+          history.replaceState(null, "", `?${params.toString()}`);
+        }
+
+        const metaResponse = await fetch(`/projects/${encodeURIComponent(project)}/project.json`);
+        if (!metaResponse.ok) {
+          throw new Error(`Project "${project}" was not found.`);
+        }
+        const meta = await metaResponse.json();
+
+        const title = meta.title ?? project;
+        document.title = `${title} · 3D Workspace`;
+        document.querySelector("#title").textContent = title;
+        document.querySelector("#subtitle").textContent = meta.subtitle ?? "Sculta model";
+
+        const dims = document.querySelector("#dims");
+        for (const dimension of meta.dimensions ?? []) {
+          const item = document.createElement("div");
+          item.className = "dim";
+          const label = document.createElement("span");
+          label.textContent = dimension.label;
+          const value = document.createElement("strong");
+          value.textContent = dimension.value;
+          item.append(label, value);
+          dims.append(item);
+        }
+
+        let printManifest = null;
+        try {
+          const manifestResponse = await fetch(
+            `/projects/${encodeURIComponent(project)}/dist/print-manifest.json`
+          );
+          if (manifestResponse.ok) printManifest = await manifestResponse.json();
+        } catch {
+          // No manifest: older project or assembled print export.
+        }
+
+        const downloads = document.querySelector("#downloads");
+        const defaults = [
+          { label: "3MF", path: "dist/model.3mf" },
+          { label: "STL", path: "dist/model.stl" },
+          { label: "GLB", path: "dist/model.glb" },
+          { label: "PNG", path: "dist/preview.png" },
+          { label: "SVG", path: "dist/blueprint.svg" },
+        ];
+        const configured = meta.downloads ?? defaults;
+        const multiPlate = (printManifest?.plates?.length ?? 0) > 1;
+        const hasExplicitPlateFiles = configured.some((item) => /model\.plate-/.test(item.path));
+        const items = configured.filter(
+          (item) => !(multiPlate && /^dist\/model\.(3mf|stl)$/.test(item.path))
+        );
+
+        const links = [];
+        if (multiPlate && !hasExplicitPlateFiles) {
+          for (const [index, plate] of printManifest.plates.entries()) {
+            const slug =
+              (plate.name ?? `plate-${index + 1}`)
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, "") || `plate-${index + 1}`;
+            const base = meta.filename ?? project;
+            const fit =
+              plate.fits === false
+                ? "does not fit the bed"
+                : plate.fits === true
+                  ? "fits the bed"
+                  : "bed not configured";
+            for (const extension of ["3mf", "stl"]) {
+              const file = plate.files?.[extension];
+              if (!file) continue;
+              links.push({
+                label: `P${index + 1} ${extension.toUpperCase()}${plate.fits === false ? "!" : ""}`,
+                href: `/projects/${encodeURIComponent(project)}/dist/${file}`,
+                download: `${base}-${slug}.${extension}`,
+                title: `${plate.name}: ${fit}`,
+              });
+            }
+          }
+        }
+
+        for (const item of items) {
+          const extension = item.path.split(".").pop();
+          links.push({
+            label: item.label,
+            href: `/projects/${encodeURIComponent(project)}/${item.path}`,
+            download: item.filename ?? `${meta.filename ?? project}.${extension}`,
+            title: item.title ?? `Download ${item.label}`,
+          });
+        }
+
+        for (const entry of links) {
+          const link = document.createElement("a");
+          link.className = "dl";
+          link.href = entry.href;
+          link.download = entry.download;
+          link.title = entry.title;
+          link.textContent = entry.label;
+          downloads.append(link);
+        }
+
+        const partsPanel = document.querySelector("#parts");
+        const partList = document.querySelector("#part-list");
+        const layoutToggle = document.querySelector("#layout-toggle");
+        let layoutMode = "assembled";
+        let partStates = [];
+
+        const collectParts = (root) => {
+          const children = root.children.filter((child) => child.isMesh || child.isGroup);
+          if (children.length > 1) return children;
+          if (children.length === 1) {
+            const nested = collectParts(children[0]);
+            if (nested.length > 1) return nested;
+            return children;
+          }
+          return root.isMesh ? [root] : [];
+        };
+
+        const fitCamera = () => {
+          const box = new THREE.Box3();
+          if (partStates.length) {
+            for (const state of partStates) box.expandByObject(state.object);
+          } else {
+            box.setFromObject(modelGroup);
+          }
+          if (box.isEmpty()) return;
+
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const largest = Math.max(size.x, size.y, size.z);
+          sceneScale = largest;
+          const distance = largest * 2.2;
+
+          controls.target.copy(center);
+          camera.position.copy(center).add(new THREE.Vector3(distance * 0.72, distance * 0.58, distance * 0.86));
+          camera.near = distance / 500;
+          camera.far = distance * 100;
+          camera.updateProjectionMatrix();
+
+          key.shadow.camera.left = -largest * 3;
+          key.shadow.camera.right = largest * 3;
+          key.shadow.camera.top = largest * 3;
+          key.shadow.camera.bottom = -largest * 3;
+          key.shadow.camera.far = largest * 20;
+          key.shadow.camera.updateProjectionMatrix();
+
+          ground.scale.setScalar(Math.max(1, largest * 4));
+          grid.scale.setScalar(Math.max(1, largest * 2));
+          controls.minDistance = largest * 0.12;
+          controls.maxDistance = largest * 20;
+          controls.update();
+        };
+
+        const restoreTransforms = () => {
+          for (const state of partStates) {
+            state.object.position.copy(state.position);
+            state.object.quaternion.copy(state.quaternion);
+            state.object.scale.copy(state.scale);
+          }
+          modelGroup.updateMatrixWorld(true);
+        };
+
+        const separateParts = () => {
+          restoreTransforms();
+          if (partStates.length < 2) return;
+
+          const boxes = partStates.map((state) => new THREE.Box3().setFromObject(state.object));
+          const sizes = boxes.map((box) => box.getSize(new THREE.Vector3()));
+          const largest = Math.max(...sizes.map((size) => Math.max(size.x, size.y, size.z)));
+          const gap = Math.max(largest * 0.18, 0.005);
+          const total = sizes.reduce((sum, size) => sum + size.x, 0) + gap * (sizes.length - 1);
+          let cursor = -total / 2;
+
+          partStates.forEach((state, index) => {
+            const size = sizes[index];
+            const box = boxes[index];
+            const target = new THREE.Vector3(cursor + size.x / 2, size.y / 2, 0);
+            const parent = state.object.parent;
+            const currentCenter = box.getCenter(new THREE.Vector3());
+            const targetLocal = parent.worldToLocal(target.clone());
+            const currentLocal = parent.worldToLocal(currentCenter.clone());
+            state.object.position.add(targetLocal.sub(currentLocal));
+            state.object.updateMatrixWorld(true);
+            cursor += size.x + gap;
+          });
+          modelGroup.updateMatrixWorld(true);
+        };
+
+        const setLayout = (mode) => {
+          layoutMode = mode;
+          if (mode === "separated") separateParts();
+          else restoreTransforms();
+          for (const button of layoutToggle.querySelectorAll("[data-layout]")) {
+            button.classList.toggle("on", button.dataset.layout === mode);
+          }
+          fitCamera();
+        };
+
+        const setupParts = (model) => {
+          const parts = collectParts(model);
+          partStates = parts.map((object, index) => ({
+            object,
+            name: object.name?.trim() || `Part ${index + 1}`,
+            visible: object.visible,
+            position: object.position.clone(),
+            quaternion: object.quaternion.clone(),
+            scale: object.scale.clone(),
+          }));
+
+          if (partStates.length < 2) return;
+
+          partsPanel.classList.add("show");
+          partList.replaceChildren();
+          for (const state of partStates) {
+            const label = document.createElement("label");
+            label.className = "part-row";
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.checked = state.visible;
+            checkbox.addEventListener("change", () => {
+              state.object.visible = checkbox.checked;
+            });
+            const text = document.createElement("span");
+            text.textContent = state.name;
+            label.append(checkbox, text);
+            partList.append(label);
+          }
+
+          layoutToggle.addEventListener("click", (event) => {
+            const button = event.target.closest("[data-layout]");
+            if (button) setLayout(button.dataset.layout);
+          });
+        };
+
+        const modelPath = meta.model ?? "dist/model.glb";
+        new GLTFLoader().load(
+          `/projects/${encodeURIComponent(project)}/${modelPath}`,
+          (gltf) => {
+            const model = gltf.scene;
+            model.traverse((object) => {
+              if (object.isMesh) {
+                object.castShadow = true;
+                object.receiveShadow = true;
+                if (object.material) object.material.envMapIntensity = 0.7;
+              }
+            });
+            modelGroup.add(model);
+
+            setupParts(model);
+            fitCamera();
+            status.classList.add("hidden");
+          },
+          undefined,
+          (error) => {
+            console.error(error);
+            showError(`Could not load ${modelPath}. Run npm run build -- ${project} first.`);
+          }
+        );
+      } catch (error) {
+        console.error(error);
+        showError(error.message ?? String(error));
+      }
+
+      document.querySelector("#spin").addEventListener("click", (event) => {
+        controls.autoRotate = !controls.autoRotate;
+        event.currentTarget.classList.toggle("on", controls.autoRotate);
+      });
+
+      document.querySelector("#bottom-view").addEventListener("click", () => {
+        const distance = Math.max(sceneScale * 2.2, 0.01);
+        camera.position.copy(controls.target).add(new THREE.Vector3(
+          distance * 0.4,
+          -distance * 0.8,
+          distance * 0.45
+        ));
+        camera.near = distance / 500;
+        camera.far = distance * 100;
+        camera.updateProjectionMatrix();
+        controls.update();
+      });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      renderer.setAnimationLoop(() => {
+        controls.update();
+
+        // Fade the studio floor and grid out as the camera drops below the
+        // plate, so underside views are not sliced by the ground plane.
+        const fadeHeight = Math.max(sceneScale * 0.15, 0.001);
+        const floorOpacity = THREE.MathUtils.clamp(camera.position.y / fadeHeight, 0, 1);
+        ground.material.opacity = floorOpacity;
+        ground.visible = floorOpacity > 0.01;
+        grid.material.opacity = 0.45 * floorOpacity;
+        grid.visible = floorOpacity > 0.01;
+
+        renderer.render(scene, camera);
+      });
+    </script>
+  </body>
+</html>

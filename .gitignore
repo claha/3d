@@ -1,0 +1,17 @@
+# Node / Nix
+node_modules/
+result
+result-*
+.direnv/
+*.log
+
+# Generated project artifacts
+projects/*/dist/
+
+# Local-only test project (never commit)
+projects/round-box/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
